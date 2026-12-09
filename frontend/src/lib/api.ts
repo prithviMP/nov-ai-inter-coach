@@ -11,9 +11,12 @@ function resolveApiBaseUrl(): string {
 const API_BASE_URL = resolveApiBaseUrl();
 
 export type Difficulty = "easy" | "medium" | "hard";
+export type QuestionCount = 5 | 10 | 15;
 
 export type TopicCategory = {
   id: string;
+  label: string;
+  description: string;
   subtopics: string[];
 };
 
@@ -41,13 +44,19 @@ export type Question = {
     time: string | null;
     space: string | null;
   } | null;
+  expected_concepts: string[];
   discussion_points: string[];
   follow_ups: string[];
 };
 
 export type GenerateResponse = {
   source: string;
-  question: Question;
+  category: string;
+  subtopic: string | null;
+  difficulty: Difficulty;
+  count_requested: number;
+  additional_instructions: string | null;
+  questions: Question[];
 };
 
 export type ApiError = {
@@ -77,17 +86,23 @@ export async function fetchTopics(): Promise<TopicsResponse> {
   return response.json();
 }
 
-export async function generateQuestion(input: {
+export async function generateQuestions(input: {
   category: string;
   difficulty: Difficulty;
+  count: QuestionCount;
   subtopic?: string;
+  additional_instructions?: string;
 }): Promise<GenerateResponse> {
-  const body: Record<string, string> = {
+  const body: Record<string, string | number> = {
     category: input.category,
     difficulty: input.difficulty,
+    count: input.count,
   };
   if (input.subtopic) {
     body.subtopic = input.subtopic;
+  }
+  if (input.additional_instructions?.trim()) {
+    body.additional_instructions = input.additional_instructions.trim();
   }
 
   const response = await fetch(`${API_BASE_URL}/questions/generate`, {

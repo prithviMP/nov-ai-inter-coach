@@ -2,6 +2,25 @@ import sqlite3
 
 from app.schemas.question import Category, TopicCategory, TopicsResponse
 
+CATEGORY_META: dict[str, dict[str, str]] = {
+    "dsa": {
+        "label": "Data Structures & Algorithms",
+        "description": "Coding patterns, complexity analysis, and problem-solving",
+    },
+    "lld": {
+        "label": "Low-Level Design",
+        "description": "Object modeling, SOLID, and design patterns",
+    },
+    "hld": {
+        "label": "High-Level Design",
+        "description": "Distributed systems, scalability, and architecture trade-offs",
+    },
+    "core": {
+        "label": "Core CS & Tech",
+        "description": "Operating systems, databases, networking, and languages",
+    },
+}
+
 
 def get_topics(conn: sqlite3.Connection) -> TopicsResponse:
     rows = conn.execute(
@@ -17,10 +36,23 @@ def get_topics(conn: sqlite3.Connection) -> TopicsResponse:
     for row in rows:
         grouped.setdefault(row["category"], []).append(row["subtopic"])
 
-    categories = [
-        TopicCategory(id=Category(category_id), subtopics=subtopics)
-        for category_id, subtopics in grouped.items()
-    ]
+    categories = []
+    for category_id, subtopics in grouped.items():
+        meta = CATEGORY_META.get(
+            category_id,
+            {
+                "label": category_id.upper(),
+                "description": "",
+            },
+        )
+        categories.append(
+            TopicCategory(
+                id=Category(category_id),
+                label=meta["label"],
+                description=meta["description"],
+                subtopics=subtopics,
+            )
+        )
     return TopicsResponse(categories=categories)
 
 

@@ -45,8 +45,10 @@ pytest
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
 | GET | `/api/v1/health` | Liveness |
-| GET | `/api/v1/topics` | Categories and subtopics from the bank |
-| POST | `/api/v1/questions/generate` | Return one matching question |
+| GET | `/api/v1/topics` | Categories, labels, and subtopics from the bank |
+| POST | `/api/v1/questions/generate` | Return up to 5, 10, or 15 matching questions |
+
+If the question schema changes locally, delete `backend/questions.db` so startup can rebuild from `schema.sql` and `seed.sql`.
 
 ## Render
 

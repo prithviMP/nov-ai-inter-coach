@@ -13,5 +13,6 @@ CREATE TABLE IF NOT EXISTS questions (
   time_complexity TEXT,
   space_complexity TEXT,
   discussion_points TEXT NOT NULL,
-  follow_ups TEXT NOT NULL
+  follow_ups TEXT NOT NULL,
+  expected_concepts TEXT NOT NULL DEFAULT '[]'
 );

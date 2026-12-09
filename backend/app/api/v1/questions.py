@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.schemas.question import ErrorDetail, ErrorResponse, GenerateRequest, GenerateResponse
-from app.services.bank import pick_question
+from app.services.bank import pick_questions
 from app.services.catalogue import is_known_subtopic
 
 router = APIRouter()
@@ -37,20 +37,28 @@ def generate_question(payload: GenerateRequest, request: Request):
                 content=ErrorResponse(
                     error=ErrorDetail(
                         code="validation_error",
-                        message=f"Unknown subtopic '{subtopic}' for category '{payload.category.value}'",
+                        message=(
+                            f"Unknown subtopic '{subtopic}' "
+                            f"for category '{payload.category.value}'"
+                        ),
                     )
                 ).model_dump(),
             )
     else:
         subtopic = None
 
-    question = pick_question(
+    instructions = payload.additional_instructions
+    if instructions is not None:
+        instructions = instructions.strip() or None
+
+    questions = pick_questions(
         conn,
         category=payload.category.value,
         difficulty=payload.difficulty.value,
+        count=payload.count,
         subtopic=subtopic,
     )
-    if question is None:
+    if not questions:
         return JSONResponse(
             status_code=404,
             content=ErrorResponse(
@@ -61,4 +69,12 @@ def generate_question(payload: GenerateRequest, request: Request):
             ).model_dump(),
         )
 
-    return GenerateResponse(source="sqlite", question=question)
+    return GenerateResponse(
+        source="sqlite",
+        category=payload.category,
+        subtopic=subtopic,
+        difficulty=payload.difficulty,
+        count_requested=payload.count,
+        additional_instructions=instructions,
+        questions=questions,
+    )

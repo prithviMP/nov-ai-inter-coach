@@ -13,7 +13,7 @@ from app.schemas.question import (
 )
 
 
-def _parse_json_list(raw: str):
+def _parse_json_list(raw: str | None):
     if not raw:
         return []
     return json.loads(raw)
@@ -32,6 +32,13 @@ def row_to_question(row: sqlite3.Row) -> Question:
             space=space_complexity,
         )
 
+    keys = row.keys()
+    expected_concepts = (
+        _parse_json_list(row["expected_concepts"])
+        if "expected_concepts" in keys
+        else []
+    )
+
     return Question(
         id=row["id"],
         category=Category(row["category"]),
@@ -45,30 +52,59 @@ def row_to_question(row: sqlite3.Row) -> Question:
         hints=_parse_json_list(row["hints"]),
         reference_answer_markdown=row["reference_answer_markdown"],
         expected_complexity=expected_complexity,
+        expected_concepts=expected_concepts,
         discussion_points=_parse_json_list(row["discussion_points"]),
         follow_ups=_parse_json_list(row["follow_ups"]),
     )
 
 
-def pick_question(
+def _fetch(
+    conn: sqlite3.Connection,
+    category: str,
+    difficulty: Optional[str] = None,
+    subtopic: Optional[str] = None,
+) -> list[sqlite3.Row]:
+    query = "SELECT * FROM questions WHERE category = ?"
+    params: list[str] = [category]
+    if difficulty is not None:
+        query += " AND difficulty = ?"
+        params.append(difficulty)
+    if subtopic is not None:
+        query += " AND subtopic = ?"
+        params.append(subtopic)
+    return list(conn.execute(query, params).fetchall())
+
+
+def pick_questions(
     conn: sqlite3.Connection,
     category: str,
     difficulty: str,
+    count: int,
     subtopic: Optional[str] = None,
-) -> Optional[Question]:
-    query = """
-        SELECT *
-        FROM questions
-        WHERE category = ? AND difficulty = ?
-    """
-    params: list[str] = [category, difficulty]
+) -> list[Question]:
+    selected: dict[str, sqlite3.Row] = {}
 
+    stages: list[tuple[Optional[str], Optional[str]]] = []
     if subtopic:
-        query += " AND subtopic = ?"
-        params.append(subtopic)
+        stages.append((difficulty, subtopic))
+    stages.append((difficulty, None))
+    stages.append((None, None))
 
-    rows = conn.execute(query, params).fetchall()
-    if not rows:
-        return None
+    for stage_difficulty, stage_subtopic in stages:
+        if len(selected) >= count:
+            break
+        rows = _fetch(conn, category, stage_difficulty, stage_subtopic)
+        random.shuffle(rows)
+        for row in rows:
+            if row["id"] in selected:
+                continue
+            selected[row["id"]] = row
+            if len(selected) >= count:
+                break
 
-    return row_to_question(random.choice(rows))
+    if not selected:
+        return []
+
+    questions = [row_to_question(row) for row in selected.values()]
+    random.shuffle(questions)
+    return questions[:count]

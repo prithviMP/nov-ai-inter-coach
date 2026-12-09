@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -47,6 +47,7 @@ class Question(BaseModel):
     hints: list[str] = Field(default_factory=list)
     reference_answer_markdown: Optional[str] = None
     expected_complexity: Optional[ExpectedComplexity] = None
+    expected_concepts: list[str] = Field(default_factory=list)
     discussion_points: list[str] = Field(default_factory=list)
     follow_ups: list[str] = Field(default_factory=list)
 
@@ -54,16 +55,25 @@ class Question(BaseModel):
 class GenerateRequest(BaseModel):
     category: Category
     difficulty: Difficulty
+    count: Literal[5, 10, 15]
     subtopic: Optional[str] = None
+    additional_instructions: Optional[str] = Field(default=None, max_length=500)
 
 
 class GenerateResponse(BaseModel):
     source: str = "sqlite"
-    question: Question
+    category: Category
+    subtopic: Optional[str] = None
+    difficulty: Difficulty
+    count_requested: int
+    additional_instructions: Optional[str] = None
+    questions: list[Question]
 
 
 class TopicCategory(BaseModel):
     id: Category
+    label: str
+    description: str
     subtopics: list[str]
 
 
