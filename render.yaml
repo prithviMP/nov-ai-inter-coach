@@ -12,16 +12,22 @@ services:
         value: AI Interview Coach
       - key: DATABASE_PATH
         value: questions.db
-      - key: FRONTEND_URL
-        sync: false
+      - key: PUBLIC_URL
+        fromService:
+          name: interview-coach-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
 
   - type: web
     name: interview-coach-web
     runtime: node
     plan: free
     rootDir: frontend
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci && npm run build
     startCommand: npx next start -H 0.0.0.0 -p $PORT
     envVars:
       - key: NEXT_PUBLIC_API_BASE_URL
-        sync: false
+        fromService:
+          name: interview-coach-api
+          type: web
+          envVarKey: PUBLIC_URL

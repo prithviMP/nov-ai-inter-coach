@@ -55,9 +55,6 @@ pytest
 1. `interview-coach-api` — Python service, health check `/api/v1/health`
 2. `interview-coach-web` — Node service for the Next.js app
 
-Set these after the first deploy:
-
-- API `FRONTEND_URL` → the web service public URL
-- Web `NEXT_PUBLIC_API_BASE_URL` → `https://<api-service>.onrender.com/api/v1` (must be set before rebuild so it is baked into the client bundle)
+The Blueprint copies the API service’s public URL into `NEXT_PUBLIC_API_BASE_URL` before the web build. The browser calls that origin plus `/api/v1`. The API allows the local `FRONTEND_URL` and any `https://*.onrender.com` origin.
 
 SQLite is rebuilt from `schema.sql` and `seed.sql` whenever the database file is missing, which fits Render’s ephemeral free-tier disk.
