@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { Icon } from "@/components/ui/Icon";
 import { DifficultyBadge, MetaBadge } from "@/components/ui/Badge";
 import { McqOptions } from "@/components/questions/McqOptions";
-import { gradeMcq } from "@/lib/evaluation";
+import { evaluateAnswer } from "@/lib/api";
 import {
   formatSubtopic,
   getActiveSession,
@@ -24,6 +24,8 @@ export default function PracticeAnswerPage() {
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [hintIndex, setHintIndex] = useState(0);
   const [evaluation, setEvaluation] = useState<AnswerState["evaluation"]>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     const active = getActiveSession();
@@ -35,6 +37,8 @@ export default function PracticeAnswerPage() {
       setHintIndex(state.hintIndex);
       setEvaluation(state.evaluation);
     }
+    setSubmitError(null);
+    setSubmitting(false);
   }, [questionId]);
 
   const question = useMemo(
@@ -65,17 +69,28 @@ export default function PracticeAnswerPage() {
     if (updated) setSession(updated);
   }
 
-  function onSubmit() {
-    if (!selectedOptionId) return;
-    const result = gradeMcq(selectedOptionId, question!);
-    setEvaluation(result);
-    persist({
-      selectedOptionId,
-      evaluation: result,
-      completed: true,
-      explanationRevealed: true,
-      hintIndex,
-    });
+  async function onSubmit() {
+    if (!selectedOptionId || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await evaluateAnswer({
+        question,
+        selectedOptionId,
+      });
+      setEvaluation(result);
+      persist({
+        selectedOptionId,
+        evaluation: result,
+        completed: true,
+        explanationRevealed: true,
+        hintIndex,
+      });
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Failed to evaluate answer");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -120,12 +135,18 @@ export default function PracticeAnswerPage() {
             selectedOptionId={selectedOptionId}
             correctOptionId={question.correct_option_id}
             showResult={submitted}
-            disabled={submitted}
+            disabled={submitted || submitting}
             onSelect={(optionId) => {
               setSelectedOptionId(optionId);
               persist({ selectedOptionId: optionId });
             }}
           />
+
+          {submitError ? (
+            <p className="rounded border border-error-container bg-error-container/30 px-3 py-2 font-body text-body-sm text-on-error-container">
+              {submitError}
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <button
@@ -142,12 +163,14 @@ export default function PracticeAnswerPage() {
             {!submitted ? (
               <button
                 type="button"
-                disabled={!selectedOptionId}
-                onClick={onSubmit}
+                disabled={!selectedOptionId || submitting}
+                onClick={() => {
+                  void onSubmit();
+                }}
                 className="inline-flex items-center gap-2 rounded-full bg-action-white px-5 py-2.5 font-label text-label-lg text-on-action-white hover:opacity-90 disabled:opacity-40"
               >
                 <Icon name="auto_awesome" className="text-[18px]" />
-                <span>Submit Answer</span>
+                <span>{submitting ? "Evaluating..." : "Submit Answer"}</span>
               </button>
             ) : null}
           </div>

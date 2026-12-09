@@ -50,13 +50,30 @@ class GenerateRequest(BaseModel):
 
 
 class GenerateResponse(BaseModel):
-    source: str = "sqlite"
+    source: str = "groq"
     category: Category
     subtopic: Optional[str] = None
     difficulty: Difficulty
     count_requested: int
     additional_instructions: Optional[str] = None
     questions: list[Question]
+
+
+class EvaluateRequest(BaseModel):
+    question: Question
+    selected_option_id: str
+
+
+class EvaluateResponse(BaseModel):
+    overall: int = Field(ge=0, le=10)
+    technical: int = Field(ge=0, le=10)
+    problemSolving: int = Field(ge=0, le=10)
+    complexity: int = Field(ge=0, le=10)
+    strengths: str
+    gaps: str
+    suggestions: str
+    correct: bool
+    selectedOptionId: str
 
 
 class TopicCategory(BaseModel):

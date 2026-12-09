@@ -1,19 +1,36 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from app.llm.groq_client import LlmError
 from app.schemas.question import ErrorDetail, ErrorResponse, GenerateRequest, GenerateResponse
-from app.services.bank import pick_questions
 from app.services.catalogue import is_known_subtopic
+from app.services.generation import generate_questions
 
 router = APIRouter()
+
+
+def _llm_error_response(exc: LlmError) -> JSONResponse:
+    status = {
+        "llm_timeout": 504,
+        "llm_invalid_output": 502,
+        "llm_unavailable": 503,
+    }.get(exc.code, 503)
+    return JSONResponse(
+        status_code=status,
+        content=ErrorResponse(
+            error=ErrorDetail(code=exc.code, message=exc.message)
+        ).model_dump(),
+    )
 
 
 @router.post(
     "/questions/generate",
     response_model=GenerateResponse,
     responses={
-        404: {"model": ErrorResponse},
         422: {"model": ErrorResponse},
+        502: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+        504: {"model": ErrorResponse},
     },
 )
 def generate_question(payload: GenerateRequest, request: Request):
@@ -51,26 +68,19 @@ def generate_question(payload: GenerateRequest, request: Request):
     if instructions is not None:
         instructions = instructions.strip() or None
 
-    questions = pick_questions(
-        conn,
-        category=payload.category.value,
-        difficulty=payload.difficulty.value,
-        count=payload.count,
-        subtopic=subtopic,
-    )
-    if not questions:
-        return JSONResponse(
-            status_code=404,
-            content=ErrorResponse(
-                error=ErrorDetail(
-                    code="no_match",
-                    message="No question matches the selected filters",
-                )
-            ).model_dump(),
+    try:
+        questions = generate_questions(
+            category=payload.category,
+            difficulty=payload.difficulty,
+            count=payload.count,
+            subtopic=subtopic,
+            additional_instructions=instructions,
         )
+    except LlmError as exc:
+        return _llm_error_response(exc)
 
     return GenerateResponse(
-        source="sqlite",
+        source="groq",
         category=payload.category,
         subtopic=subtopic,
         difficulty=payload.difficulty,

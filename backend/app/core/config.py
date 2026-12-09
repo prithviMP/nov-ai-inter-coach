@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     app_name: str = "AI Interview Coach"
     frontend_url: str = "http://localhost:3000"
     database_path: str = "questions.db"
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_timeout_seconds: float = 30.0
 
     @property
     def database_file(self) -> Path:

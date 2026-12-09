@@ -54,6 +54,18 @@ export type GenerateResponse = {
   questions: Question[];
 };
 
+export type EvaluateResponse = {
+  overall: number;
+  technical: number;
+  problemSolving: number;
+  complexity: number;
+  strengths: string;
+  gaps: string;
+  suggestions: string;
+  correct: boolean;
+  selectedOptionId: string;
+};
+
 export type ApiError = {
   error: {
     code: string;
@@ -104,6 +116,26 @@ export async function generateQuestions(input: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+
+  return response.json();
+}
+
+export async function evaluateAnswer(input: {
+  question: Question;
+  selectedOptionId: string;
+}): Promise<EvaluateResponse> {
+  const response = await fetch(`${API_BASE_URL}/answers/evaluate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question: input.question,
+      selected_option_id: input.selectedOptionId,
+    }),
   });
 
   if (!response.ok) {

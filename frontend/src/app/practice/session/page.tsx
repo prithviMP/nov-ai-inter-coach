@@ -6,8 +6,7 @@ import clsx from "clsx";
 import { Icon } from "@/components/ui/Icon";
 import { DifficultyBadge, MetaBadge } from "@/components/ui/Badge";
 import { McqOptions } from "@/components/questions/McqOptions";
-import type { Question } from "@/lib/api";
-import { gradeMcq } from "@/lib/evaluation";
+import { evaluateAnswer, type Question } from "@/lib/api";
 import {
   formatSubtopic,
   getActiveSession,
@@ -24,6 +23,8 @@ export default function SessionQuestionsPage() {
   const [hintVisible, setHintVisible] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     const active = getActiveSession();
@@ -45,6 +46,8 @@ export default function SessionQuestionsPage() {
     setHintVisible(state?.hintIndex ?? 0);
     setSelectedOptionId(state?.selectedOptionId ?? null);
     setSubmitted(Boolean(state?.completed));
+    setSubmitError(null);
+    setSubmitting(false);
     setBookmarked(isBookmarked(question.id));
   }, [session, question]);
 
@@ -78,18 +81,29 @@ export default function SessionQuestionsPage() {
     if (next) setActiveId(next.id);
   }
 
-  function submitAnswer() {
-    if (!selectedOptionId || !current || !session) return;
-    const result = gradeMcq(selectedOptionId, current);
-    const updated = updateAnswerState(session.id, current.id, {
-      selectedOptionId,
-      evaluation: result,
-      completed: true,
-      explanationRevealed: true,
-      hintIndex: hintVisible,
-    });
-    if (updated) setSession(updated);
-    setSubmitted(true);
+  async function submitAnswer() {
+    if (!selectedOptionId || !current || !session || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await evaluateAnswer({
+        question: current,
+        selectedOptionId,
+      });
+      const updated = updateAnswerState(session.id, current.id, {
+        selectedOptionId,
+        evaluation: result,
+        completed: true,
+        explanationRevealed: true,
+        hintIndex: hintVisible,
+      });
+      if (updated) setSession(updated);
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Failed to evaluate answer");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -237,6 +251,12 @@ export default function SessionQuestionsPage() {
             </section>
           ) : null}
 
+          {submitError ? (
+            <p className="rounded border border-error-container bg-error-container/30 px-3 py-2 font-body text-body-sm text-on-error-container">
+              {submitError}
+            </p>
+          ) : null}
+
           {submitted && evaluation ? (
             <section
               className="rounded-lg border border-border p-gutter-md"
@@ -293,11 +313,13 @@ export default function SessionQuestionsPage() {
               {!submitted ? (
                 <button
                   type="button"
-                  disabled={!selectedOptionId}
-                  onClick={submitAnswer}
+                  disabled={!selectedOptionId || submitting}
+                  onClick={() => {
+                    void submitAnswer();
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-action-white px-5 py-2 font-label text-label-lg text-on-action-white hover:opacity-90 disabled:opacity-40"
                 >
-                  Submit Answer
+                  {submitting ? "Evaluating..." : "Submit Answer"}
                 </button>
               ) : null}
             </div>
