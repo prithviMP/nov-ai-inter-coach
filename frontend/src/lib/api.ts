@@ -24,29 +24,24 @@ export type TopicsResponse = {
   categories: TopicCategory[];
 };
 
+export type McqOption = {
+  id: string;
+  text: string;
+};
+
 export type Question = {
   id: string;
   category: string;
   subtopic: string;
   difficulty: Difficulty;
-  type: string;
+  type: "mcq";
   title: string;
   body_markdown: string;
-  constraints: string[];
-  examples: Array<{
-    input: string;
-    output: string;
-    explanation: string;
-  }>;
+  options: McqOption[];
+  correct_option_id: string;
+  explanation_markdown: string | null;
   hints: string[];
-  reference_answer_markdown: string | null;
-  expected_complexity: {
-    time: string | null;
-    space: string | null;
-  } | null;
   expected_concepts: string[];
-  discussion_points: string[];
-  follow_ups: string[];
 };
 
 export type GenerateResponse = {

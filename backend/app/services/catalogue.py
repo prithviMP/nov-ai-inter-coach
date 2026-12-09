@@ -5,19 +5,19 @@ from app.schemas.question import Category, TopicCategory, TopicsResponse
 CATEGORY_META: dict[str, dict[str, str]] = {
     "dsa": {
         "label": "Data Structures & Algorithms",
-        "description": "Coding patterns, complexity analysis, and problem-solving",
+        "description": "MCQs on coding patterns, complexity, and problem-solving",
     },
     "lld": {
         "label": "Low-Level Design",
-        "description": "Object modeling, SOLID, and design patterns",
+        "description": "MCQs on object modeling, SOLID, and design patterns",
     },
     "hld": {
         "label": "High-Level Design",
-        "description": "Distributed systems, scalability, and architecture trade-offs",
+        "description": "MCQs on distributed systems and architecture trade-offs",
     },
     "core": {
         "label": "Core CS & Tech",
-        "description": "Operating systems, databases, networking, and languages",
+        "description": "MCQs on OS, databases, networking, and languages",
     },
 }
 

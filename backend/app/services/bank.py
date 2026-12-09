@@ -6,8 +6,7 @@ from typing import Optional
 from app.schemas.question import (
     Category,
     Difficulty,
-    Example,
-    ExpectedComplexity,
+    McqOption,
     Question,
     QuestionType,
 )
@@ -20,25 +19,8 @@ def _parse_json_list(raw: str | None):
 
 
 def row_to_question(row: sqlite3.Row) -> Question:
-    examples_raw = _parse_json_list(row["examples"])
-    examples = [Example(**item) for item in examples_raw]
-
-    time_complexity = row["time_complexity"]
-    space_complexity = row["space_complexity"]
-    expected_complexity = None
-    if time_complexity or space_complexity:
-        expected_complexity = ExpectedComplexity(
-            time=time_complexity,
-            space=space_complexity,
-        )
-
-    keys = row.keys()
-    expected_concepts = (
-        _parse_json_list(row["expected_concepts"])
-        if "expected_concepts" in keys
-        else []
-    )
-
+    options_raw = _parse_json_list(row["options"])
+    options = [McqOption(**item) for item in options_raw]
     return Question(
         id=row["id"],
         category=Category(row["category"]),
@@ -47,14 +29,11 @@ def row_to_question(row: sqlite3.Row) -> Question:
         type=QuestionType(row["type"]),
         title=row["title"],
         body_markdown=row["body_markdown"],
-        constraints=_parse_json_list(row["constraints"]),
-        examples=examples,
+        options=options,
+        correct_option_id=row["correct_option_id"],
+        explanation_markdown=row["explanation_markdown"],
         hints=_parse_json_list(row["hints"]),
-        reference_answer_markdown=row["reference_answer_markdown"],
-        expected_complexity=expected_complexity,
-        expected_concepts=expected_concepts,
-        discussion_points=_parse_json_list(row["discussion_points"]),
-        follow_ups=_parse_json_list(row["follow_ups"]),
+        expected_concepts=_parse_json_list(row["expected_concepts"]),
     )
 
 
@@ -64,7 +43,7 @@ def _fetch(
     difficulty: Optional[str] = None,
     subtopic: Optional[str] = None,
 ) -> list[sqlite3.Row]:
-    query = "SELECT * FROM questions WHERE category = ?"
+    query = "SELECT * FROM questions WHERE category = ? AND type = 'mcq'"
     params: list[str] = [category]
     if difficulty is not None:
         query += " AND difficulty = ?"

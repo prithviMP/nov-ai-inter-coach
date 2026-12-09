@@ -6,9 +6,9 @@ const ACTIVE_KEY = "prepai:activeSessionId";
 const BOOKMARKS_KEY = "prepai:bookmarks";
 
 export type AnswerState = {
-  answer: string;
+  selectedOptionId: string | null;
   hintIndex: number;
-  solutionRevealed: boolean;
+  explanationRevealed: boolean;
   evaluation: StubEvaluation | null;
   completed: boolean;
 };
@@ -110,9 +110,9 @@ export function createSessionFromGenerate(input: {
   const answers: Record<string, AnswerState> = {};
   input.questions.forEach((question) => {
     answers[question.id] = {
-      answer: "",
+      selectedOptionId: null,
       hintIndex: 0,
-      solutionRevealed: false,
+      explanationRevealed: false,
       evaluation: null,
       completed: false,
     };
@@ -146,9 +146,9 @@ export function updateAnswerState(
     return null;
   }
   const current = session.answers[questionId] ?? {
-    answer: "",
+    selectedOptionId: null,
     hintIndex: 0,
-    solutionRevealed: false,
+    explanationRevealed: false,
     evaluation: null,
     completed: false,
   };

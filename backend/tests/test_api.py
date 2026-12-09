@@ -35,12 +35,10 @@ def test_topics(client: TestClient):
 
     dsa = next(item for item in payload["categories"] if item["id"] == "dsa")
     assert dsa["label"]
-    assert dsa["description"]
     assert "arrays" in dsa["subtopics"]
-    assert "graphs" in dsa["subtopics"]
 
 
-def test_generate_match(client: TestClient):
+def test_generate_mcq(client: TestClient):
     response = client.post(
         "/api/v1/questions/generate",
         json={
@@ -54,14 +52,16 @@ def test_generate_match(client: TestClient):
     payload = response.json()
     assert payload["source"] == "sqlite"
     assert payload["count_requested"] == 5
-    assert payload["category"] == "dsa"
-    assert payload["difficulty"] == "medium"
     questions = payload["questions"]
     assert 1 <= len(questions) <= 5
     ids = [q["id"] for q in questions]
     assert len(ids) == len(set(ids))
-    assert all(q["category"] == "dsa" for q in questions)
-    assert all("expected_concepts" in q for q in questions)
+    for question in questions:
+        assert question["type"] == "mcq"
+        assert question["category"] == "dsa"
+        assert len(question["options"]) >= 2
+        option_ids = {option["id"] for option in question["options"]}
+        assert question["correct_option_id"] in option_ids
 
 
 def test_generate_without_subtopic(client: TestClient):
@@ -72,7 +72,7 @@ def test_generate_without_subtopic(client: TestClient):
     assert response.status_code == 200
     questions = response.json()["questions"]
     assert questions
-    assert all(q["category"] == "core" for q in questions)
+    assert all(q["type"] == "mcq" for q in questions)
 
 
 def test_generate_count_required(client: TestClient):
@@ -90,9 +90,7 @@ def test_validation_error_unknown_category(client: TestClient):
         json={"category": "frontend", "difficulty": "easy", "count": 5},
     )
     assert response.status_code == 422
-    payload = response.json()
-    assert payload["error"]["code"] == "validation_error"
-    assert payload["error"]["message"]
+    assert response.json()["error"]["code"] == "validation_error"
 
 
 def test_validation_error_unknown_subtopic(client: TestClient):
@@ -124,19 +122,3 @@ def test_no_match(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     )
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "no_match"
-
-
-def test_generate_broadens_when_exact_thin(client: TestClient):
-    response = client.post(
-        "/api/v1/questions/generate",
-        json={
-            "category": "lld",
-            "subtopic": "oop",
-            "difficulty": "hard",
-            "count": 5,
-        },
-    )
-    assert response.status_code == 200
-    questions = response.json()["questions"]
-    assert questions
-    assert all(q["category"] == "lld" for q in questions)

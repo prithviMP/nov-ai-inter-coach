@@ -10,14 +10,10 @@ REQUIRED_COLUMNS = {
     "type",
     "title",
     "body_markdown",
-    "constraints",
-    "examples",
+    "options",
+    "correct_option_id",
+    "explanation_markdown",
     "hints",
-    "reference_answer_markdown",
-    "time_complexity",
-    "space_complexity",
-    "discussion_points",
-    "follow_ups",
     "expected_concepts",
 }
 
@@ -50,7 +46,8 @@ def _needs_rebuild(conn: sqlite3.Connection) -> bool:
 
 
 def init_db(conn: sqlite3.Connection) -> None:
-    if _table_columns(conn) and not REQUIRED_COLUMNS.issubset(_table_columns(conn)):
+    columns = _table_columns(conn)
+    if columns and not REQUIRED_COLUMNS.issubset(columns):
         conn.execute("DROP TABLE IF EXISTS questions")
         conn.commit()
     _executescript(conn, DB_DIR / "schema.sql")

@@ -5,12 +5,15 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Icon } from "@/components/ui/Icon";
 import { DifficultyBadge, MetaBadge } from "@/components/ui/Badge";
+import { McqOptions } from "@/components/questions/McqOptions";
 import type { Question } from "@/lib/api";
+import { gradeMcq } from "@/lib/evaluation";
 import {
   formatSubtopic,
   getActiveSession,
   isBookmarked,
   toggleBookmark,
+  updateAnswerState,
   type PracticeSession,
 } from "@/lib/session-store";
 
@@ -19,7 +22,8 @@ export default function SessionQuestionsPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
   const [hintVisible, setHintVisible] = useState(0);
-  const [solutionVisible, setSolutionVisible] = useState(false);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     const active = getActiveSession();
@@ -36,18 +40,20 @@ export default function SessionQuestionsPage() {
   }, [session, activeId]);
 
   useEffect(() => {
-    if (!question) return;
-    setHintVisible(0);
-    setSolutionVisible(false);
+    if (!session || !question) return;
+    const state = session.answers[question.id];
+    setHintVisible(state?.hintIndex ?? 0);
+    setSelectedOptionId(state?.selectedOptionId ?? null);
+    setSubmitted(Boolean(state?.completed));
     setBookmarked(isBookmarked(question.id));
-  }, [question]);
+  }, [session, question]);
 
   if (!session) {
     return (
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-gutter-md px-gutter-lg py-gutter-xl lg:px-gutter-xl">
         <h1 className="font-headline text-headline-lg text-on-surface">No active session</h1>
         <p className="font-body text-body-md text-on-surface-muted">
-          Generate a practice set to see questions here.
+          Generate an MCQ practice set to see questions here.
         </p>
         <Link
           href="/practice"
@@ -61,6 +67,7 @@ export default function SessionQuestionsPage() {
 
   const activeIndex = session.questions.findIndex((item) => item.id === activeId);
   const current = question ?? session.questions[0];
+  const evaluation = session.answers[current.id]?.evaluation ?? null;
 
   function selectQuestion(id: string) {
     setActiveId(id);
@@ -71,6 +78,20 @@ export default function SessionQuestionsPage() {
     if (next) setActiveId(next.id);
   }
 
+  function submitAnswer() {
+    if (!selectedOptionId || !current || !session) return;
+    const result = gradeMcq(selectedOptionId, current);
+    const updated = updateAnswerState(session.id, current.id, {
+      selectedOptionId,
+      evaluation: result,
+      completed: true,
+      explanationRevealed: true,
+      hintIndex: hintVisible,
+    });
+    if (updated) setSession(updated);
+    setSubmitted(true);
+  }
+
   return (
     <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-gutter-lg px-gutter-lg py-gutter-xl lg:px-gutter-xl">
       <div className="flex flex-wrap items-end justify-between gap-gutter-md">
@@ -79,7 +100,7 @@ export default function SessionQuestionsPage() {
             Your Interview Questions
           </h1>
           <p className="font-body text-body-md text-on-surface-muted">
-            Your personalized practice session is ready.
+            MCQ practice session — pick an answer for each question.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-gutter-xs">
@@ -87,7 +108,7 @@ export default function SessionQuestionsPage() {
           <MetaBadge>Topic: {formatSubtopic(session.subtopic)}</MetaBadge>
           <DifficultyBadge difficulty={session.difficulty} />
           <span className="inline-flex items-center rounded-full bg-surface-elevated px-3 py-1 font-mono text-mono-sm tabular-nums text-on-surface">
-            {session.questions.length} Questions
+            {session.questions.length} MCQs
           </span>
           <Link
             href="/practice"
@@ -107,6 +128,7 @@ export default function SessionQuestionsPage() {
           {session.questions.map((item, index) => {
             const selected = item.id === current.id;
             const completed = Boolean(session.answers[item.id]?.completed);
+            const wasCorrect = session.answers[item.id]?.evaluation?.correct;
             return (
               <button
                 key={item.id}
@@ -131,7 +153,13 @@ export default function SessionQuestionsPage() {
                   <span className="truncate font-label text-label-lg">{item.title}</span>
                 </div>
                 {completed ? (
-                  <Icon name="check_circle" className="shrink-0 text-[18px] text-success" />
+                  <Icon
+                    name={wasCorrect ? "check_circle" : "cancel"}
+                    className={clsx(
+                      "shrink-0 text-[18px]",
+                      wasCorrect ? "text-success" : "text-error",
+                    )}
+                  />
                 ) : selected ? (
                   <Icon name="arrow_forward" className="shrink-0 text-[18px] text-primary" />
                 ) : null}
@@ -144,7 +172,7 @@ export default function SessionQuestionsPage() {
           <header className="flex flex-wrap items-start justify-between gap-gutter-md border-b border-border-subtle pb-gutter-md">
             <div className="flex flex-col gap-1">
               <span className="font-mono text-mono-sm text-primary">
-                Question {String(activeIndex + 1).padStart(2, "0")}
+                Question {String(activeIndex + 1).padStart(2, "0")} · MCQ
               </span>
               <h2 className="font-headline text-headline-lg text-on-surface">{current.title}</h2>
             </div>
@@ -163,62 +191,40 @@ export default function SessionQuestionsPage() {
           </header>
 
           <section className="flex flex-col gap-gutter-sm">
-            <h3 className="font-title text-title-md text-on-surface">Problem Statement</h3>
+            <h3 className="font-title text-title-md text-on-surface">Question</h3>
             <p className="max-w-prose whitespace-pre-wrap font-body text-body-lg text-on-surface">
               {current.body_markdown}
             </p>
           </section>
 
-          {current.examples.length ? (
-            <section className="flex flex-col gap-gutter-sm">
-              <h3 className="font-title text-title-md text-on-surface">Examples</h3>
-              {current.examples.map((example, index) => (
-                <div
-                  key={index}
-                  className="flex flex-col gap-1 rounded border border-border bg-surface-secondary p-gutter-md font-mono text-mono-md text-on-surface"
-                >
-                  <div>
-                    <span className="text-on-surface-muted">Input:</span> {example.input}
-                  </div>
-                  <div>
-                    <span className="text-on-surface-muted">Output:</span> {example.output}
-                  </div>
-                  {example.explanation ? (
-                    <div>
-                      <span className="text-on-surface-muted">Explanation:</span>{" "}
-                      {example.explanation}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-            </section>
-          ) : null}
+          <section className="flex flex-col gap-gutter-sm">
+            <h3 className="font-title text-title-md text-on-surface">Choices</h3>
+            <McqOptions
+              options={current.options}
+              selectedOptionId={selectedOptionId}
+              correctOptionId={current.correct_option_id}
+              showResult={submitted}
+              disabled={submitted}
+              onSelect={(optionId) => {
+                setSelectedOptionId(optionId);
+                if (session) {
+                  const updated = updateAnswerState(session.id, current.id, {
+                    selectedOptionId: optionId,
+                  });
+                  if (updated) setSession(updated);
+                }
+              }}
+            />
+          </section>
 
-          {current.constraints.length ? (
-            <section className="flex flex-col gap-gutter-sm">
-              <h3 className="font-title text-title-md text-on-surface">Input Constraints</h3>
-              <p className="font-mono text-mono-md text-on-surface-muted">
-                {current.constraints.join(" · ")}
-              </p>
-            </section>
-          ) : null}
-
-          <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
-            <section className="flex flex-col gap-1 rounded border border-border bg-surface-secondary p-gutter-md">
+          {current.expected_concepts.length ? (
+            <section className="rounded border border-border bg-surface-secondary p-gutter-md">
               <h3 className="font-label text-label-lg text-on-surface">Expected Concepts</h3>
               <p className="font-body text-body-sm text-on-surface-muted">
-                {current.expected_concepts.length
-                  ? current.expected_concepts.join(", ")
-                  : "General problem-solving for this topic."}
+                {current.expected_concepts.join(", ")}
               </p>
             </section>
-            <section className="flex flex-col gap-1 rounded border border-border bg-surface-secondary p-gutter-md">
-              <h3 className="font-label text-label-lg text-on-surface">Follow-up Questions</h3>
-              <p className="font-body text-body-sm text-on-surface-muted">
-                {current.follow_ups[0] ?? "Discuss trade-offs and edge cases with an interviewer."}
-              </p>
-            </section>
-          </div>
+          ) : null}
 
           {hintVisible > 0 ? (
             <section className="rounded border border-border bg-surface-secondary p-gutter-md">
@@ -231,11 +237,31 @@ export default function SessionQuestionsPage() {
             </section>
           ) : null}
 
-          {solutionVisible && current.reference_answer_markdown ? (
-            <section className="rounded border border-border bg-surface-secondary p-gutter-md">
-              <h3 className="mb-1 font-label text-label-lg text-on-surface">Suggested Solution</h3>
+          {submitted && evaluation ? (
+            <section
+              className="rounded-lg border border-border p-gutter-md"
+              style={{
+                background:
+                  "radial-gradient(circle at 92% 10%, rgba(229, 169, 60, 0.2) 0%, rgba(22, 24, 31, 1) 60%)",
+              }}
+            >
+              <div className="mb-2 flex items-center justify-between gap-gutter-sm">
+                <h3 className="font-label text-label-lg text-on-surface">Result</h3>
+                <span
+                  className={clsx(
+                    "rounded-full px-3 py-1 font-mono text-mono-sm",
+                    evaluation.correct
+                      ? "bg-success-container text-on-success-container"
+                      : "bg-error-container text-on-error-container",
+                  )}
+                >
+                  {evaluation.correct ? "Correct" : "Incorrect"} · {evaluation.overall}/10
+                </span>
+              </div>
               <p className="whitespace-pre-wrap font-body text-body-sm text-on-surface-muted">
-                {current.reference_answer_markdown}
+                {evaluation.gaps !== "None for this question."
+                  ? `${evaluation.gaps}\n\n${evaluation.suggestions}`
+                  : evaluation.suggestions}
               </p>
             </section>
           ) : null}
@@ -244,28 +270,36 @@ export default function SessionQuestionsPage() {
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <button
                 type="button"
-                onClick={() =>
-                  setHintVisible((value) =>
-                    Math.min(current.hints.length || 1, value + 1),
-                  )
-                }
+                onClick={() => {
+                  const next = Math.min(current.hints.length || 1, hintVisible + 1);
+                  setHintVisible(next);
+                  if (session) {
+                    const updated = updateAnswerState(session.id, current.id, {
+                      hintIndex: next,
+                    });
+                    if (updated) setSession(updated);
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-secondary px-4 py-2 font-label text-label-md text-on-surface hover:bg-surface-elevated"
               >
                 Show Hint
-              </button>
-              <button
-                type="button"
-                onClick={() => setSolutionVisible(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-secondary px-4 py-2 font-label text-label-md text-on-surface hover:bg-surface-elevated"
-              >
-                View Solution
               </button>
               <Link
                 href={`/practice/session/${current.id}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-secondary px-4 py-2 font-label text-label-md text-on-surface hover:bg-surface-elevated"
               >
-                Practice Answer
+                Focus Mode
               </Link>
+              {!submitted ? (
+                <button
+                  type="button"
+                  disabled={!selectedOptionId}
+                  onClick={submitAnswer}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-action-white px-5 py-2 font-label text-label-lg text-on-action-white hover:opacity-90 disabled:opacity-40"
+                >
+                  Submit Answer
+                </button>
+              ) : null}
             </div>
             <div className="flex items-center gap-gutter-sm">
               <button
@@ -276,22 +310,14 @@ export default function SessionQuestionsPage() {
               >
                 Previous
               </button>
-              {activeIndex < session.questions.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => go(1)}
-                  className="inline-flex items-center rounded-full bg-action-white px-5 py-2 font-label text-label-lg text-on-action-white hover:opacity-90"
-                >
-                  Next Question
-                </button>
-              ) : (
-                <Link
-                  href={`/practice/session/${current.id}`}
-                  className="inline-flex items-center rounded-full bg-action-white px-5 py-2 font-label text-label-lg text-on-action-white hover:opacity-90"
-                >
-                  Practice Last Question
-                </Link>
-              )}
+              <button
+                type="button"
+                disabled={activeIndex >= session.questions.length - 1}
+                onClick={() => go(1)}
+                className="inline-flex items-center rounded-full bg-action-white px-5 py-2 font-label text-label-lg text-on-action-white hover:opacity-90 disabled:opacity-40"
+              >
+                Next Question
+              </button>
             </div>
           </footer>
         </article>

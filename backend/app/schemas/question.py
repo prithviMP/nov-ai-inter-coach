@@ -18,20 +18,12 @@ class Difficulty(str, Enum):
 
 
 class QuestionType(str, Enum):
-    coding = "coding"
-    design = "design"
-    concept = "concept"
+    mcq = "mcq"
 
 
-class Example(BaseModel):
-    input: str
-    output: str
-    explanation: str = ""
-
-
-class ExpectedComplexity(BaseModel):
-    time: Optional[str] = None
-    space: Optional[str] = None
+class McqOption(BaseModel):
+    id: str
+    text: str
 
 
 class Question(BaseModel):
@@ -39,17 +31,14 @@ class Question(BaseModel):
     category: Category
     subtopic: str
     difficulty: Difficulty
-    type: QuestionType
+    type: QuestionType = QuestionType.mcq
     title: str
     body_markdown: str
-    constraints: list[str] = Field(default_factory=list)
-    examples: list[Example] = Field(default_factory=list)
+    options: list[McqOption] = Field(min_length=2)
+    correct_option_id: str
+    explanation_markdown: Optional[str] = None
     hints: list[str] = Field(default_factory=list)
-    reference_answer_markdown: Optional[str] = None
-    expected_complexity: Optional[ExpectedComplexity] = None
     expected_concepts: list[str] = Field(default_factory=list)
-    discussion_points: list[str] = Field(default_factory=list)
-    follow_ups: list[str] = Field(default_factory=list)
 
 
 class GenerateRequest(BaseModel):

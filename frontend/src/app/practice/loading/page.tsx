@@ -103,7 +103,7 @@ function LoadingContent() {
           </h1>
           <p className="text-pretty font-body text-body-md text-on-surface-muted">
             {error ??
-              "Our AI is preparing personalized questions based on your selected topic and difficulty."}
+              "Preparing personalized MCQs based on your selected topic and difficulty."}
           </p>
         </div>
 
