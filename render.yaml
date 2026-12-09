@@ -12,11 +12,6 @@ services:
         value: AI Interview Coach
       - key: DATABASE_PATH
         value: questions.db
-      - key: PUBLIC_URL
-        fromService:
-          name: interview-coach-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
 
   - type: web
     name: interview-coach-web
@@ -30,4 +25,4 @@ services:
         fromService:
           name: interview-coach-api
           type: web
-          envVarKey: PUBLIC_URL
+          envVarKey: RENDER_EXTERNAL_URL
