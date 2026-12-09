@@ -62,10 +62,12 @@ export default function PracticeAnswerPage() {
     );
   }
 
+  const activeQuestion = question;
+  const activeSession = session;
   const submitted = Boolean(evaluation);
 
   function persist(patch: Partial<AnswerState>) {
-    const updated = updateAnswerState(session!.id, questionId, patch);
+    const updated = updateAnswerState(activeSession.id, questionId, patch);
     if (updated) setSession(updated);
   }
 
@@ -75,7 +77,7 @@ export default function PracticeAnswerPage() {
     setSubmitError(null);
     try {
       const result = await evaluateAnswer({
-        question,
+        question: activeQuestion,
         selectedOptionId,
       });
       setEvaluation(result);
